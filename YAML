@@ -1,0 +1,40 @@
+name: Update 7-Day Forecast
+
+on:
+  schedule:
+    # Rolling daily at 12:05 AM Asia/Manila (laging may 7 days ahead)
+    # Kung strictly every 7 days lang (tuwing Monday), palitan ng: "5 0 * * 1"
+    - cron: "5 0 * * *"
+      timezone: "Asia/Manila"
+  workflow_dispatch: # Manual "Run workflow" button pang-test agad
+
+permissions:
+  contents: write
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate fresh 7-day forecast
+        env:
+          SHEET_URL: ${{ secrets.SHEET_URL }}
+          SHEET_NAME: "Munti.AirWater Sensor Log"
+        run: python update_forecast.py
+
+      - name: Commit updated forecast.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add forecast.json
+          git diff --cached --quiet || (git commit -m "chore: update 7-day forecast" && git push)
