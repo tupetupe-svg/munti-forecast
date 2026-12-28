@@ -1,0 +1,77 @@
+{
+  "updated_at": "2026-12-29T00:23:09+08:00",
+  "timezone": "Asia/Manila",
+  "mode": "hybrid_open_meteo",
+  "local_data_status": {
+    "usable_daily_rows": 0,
+    "latest_consecutive_days": 1
+  },
+  "model_metrics": {
+    "air_temp_c": {
+      "mae": 0.84,
+      "rmse": 1.0
+    },
+    "humidity_pct": {
+      "mae": 5.51,
+      "rmse": 6.58
+    }
+  },
+  "calibration": {
+    "overlap_hours": 5,
+    "air_bias_c": 6.1,
+    "humidity_bias_pct": -20.89,
+    "water_proxy_formula": "Water \u2248 0.491 * Air + 11.63"
+  },
+  "forecast": [
+    {
+      "date": "2026-12-30",
+      "air_c": 33.85,
+      "water_c": 28.39,
+      "humidity_pct": 51.58,
+      "raw_om_air_c": 27.75
+    },
+    {
+      "date": "2026-12-31",
+      "air_c": 33.44,
+      "water_c": 28.12,
+      "humidity_pct": 50.41,
+      "raw_om_air_c": 27.34
+    },
+    {
+      "date": "2027-01-01",
+      "air_c": 33.16,
+      "water_c": 27.96,
+      "humidity_pct": 51.94,
+      "raw_om_air_c": 27.06
+    },
+    {
+      "date": "2027-01-02",
+      "air_c": 32.79,
+      "water_c": 27.79,
+      "humidity_pct": 53.88,
+      "raw_om_air_c": 26.7
+    },
+    {
+      "date": "2027-01-03",
+      "air_c": 33.19,
+      "water_c": 27.88,
+      "humidity_pct": 53.47,
+      "raw_om_air_c": 27.09
+    },
+    {
+      "date": "2027-01-04",
+      "air_c": 33.75,
+      "water_c": 28.13,
+      "humidity_pct": 51.11,
+      "raw_om_air_c": 27.66
+    },
+    {
+      "date": "2027-01-05",
+      "air_c": 33.75,
+      "water_c": 28.21,
+      "humidity_pct": 49.37,
+      "raw_om_air_c": 27.66
+    }
+  ],
+  "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)"
+}
