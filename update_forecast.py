@@ -19,6 +19,11 @@ PHT = timezone(timedelta(hours=8))
 FORECAST_DAYS = 7
 MIN_LOCAL_USABLE_ROWS = 10
 
+# Calibration safety guards (prevents short/heated sensor samples from skewing forecasts)
+MIN_BIAS_OVERLAP_HOURS = 24
+MAX_ABS_AIR_BIAS_C = 2.0
+MAX_ABS_HUM_BIAS_PCT = 10.0
+
 LOCAL_FEATURES = [
     "V0_AirC", "V1_Humidity", "V3_WaterC", "dow_sin", "dow_cos",
     "air_lag_1", "air_lag_2", "air_lag_3",
@@ -31,6 +36,7 @@ HYBRID_FEATURES = [
     "hum_lag_1", "hum_lag_2", "hum_lag_3",
 ]
 
+
 def sheet_url_to_csv(sheet_url: str, sheet_name: str) -> str:
     match = re.search(r"/spreadsheets/d/([a-zA-Z0-9_-]+)", sheet_url)
     if not match:
@@ -39,6 +45,7 @@ def sheet_url_to_csv(sheet_url: str, sheet_name: str) -> str:
         f"https://docs.google.com/spreadsheets/d/{match.group(1)}"
         f"/gviz/tq?tqx=out:csv&sheet={quote(sheet_name)}"
     )
+
 
 def load_sensor_df() -> pd.DataFrame | None:
     if not SHEET_URL:
@@ -55,6 +62,7 @@ def load_sensor_df() -> pd.DataFrame | None:
     except Exception as exc:
         print(f"Warning: Hindi mabasa ang Google Sheet ({exc}).")
         return None
+
 
 def try_local_daily_forecast(df_clean: pd.DataFrame):
     df_daily = df_clean.resample("1D").mean()
@@ -149,6 +157,7 @@ def try_local_daily_forecast(df_clean: pd.DataFrame):
     meta["metrics"] = metrics
     return rows, meta
 
+
 def fetch_open_meteo_hourly(url: str, params: dict) -> pd.DataFrame:
     r = requests.get(url, params=params, timeout=30)
     r.raise_for_status()
@@ -158,6 +167,7 @@ def fetch_open_meteo_hourly(url: str, params: dict) -> pd.DataFrame:
         "Air_C": pd.to_numeric(data["temperature_2m"], errors="coerce"),
         "Humidity": pd.to_numeric(data["relative_humidity_2m"], errors="coerce"),
     }).set_index("Timestamp")
+
 
 def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
     archive_end = today_pht - timedelta(days=5)  # ERA5 ~5-day delay
@@ -188,7 +198,10 @@ def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
 
     df_om_hourly = pd.concat([df_arch, df_recent])
     df_om_hourly = df_om_hourly[~df_om_hourly.index.duplicated(keep="last")].sort_index()
-    df_om_hourly = df_om_hourly.loc[:f"{today_pht.isoformat()} 23:59:59"]
+
+    # Treat yesterday as the last complete day so a 12:05 AM run forecasts starting TODAY
+    last_complete_day = today_pht - timedelta(days=1)
+    df_om_hourly = df_om_hourly.loc[:f"{last_complete_day.isoformat()} 23:59:59"]
     df_om_daily = df_om_hourly.resample("1D").mean().interpolate().dropna()
 
     df_feat = df_om_daily.copy()
@@ -218,7 +231,9 @@ def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
         m.fit(df_model[HYBRID_FEATURES], df_model[target_col])
         models[key] = m
 
-    air_bias, hum_bias, overlap_hours = 0.0, 0.0, 0
+    measured_air_bias, measured_hum_bias, overlap_hours = 0.0, 0.0, 0
+    applied_air_bias, applied_hum_bias = 0.0, 0.0
+    bias_status = "skipped_insufficient_overlap"
     water_reg, water_formula = None, None
     prev_air_cal = float(df_om_daily["Air_C"].iloc[-1])
 
@@ -227,12 +242,20 @@ def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
         overlap = df_sensor_hr.join(df_om_hourly, how="inner")
         overlap_hours = int(len(overlap))
         if overlap_hours > 0:
-            air_bias = float((overlap["V0_AirC"] - overlap["Air_C"]).mean())
-            hum_bias = float((overlap["V1_Humidity"] - overlap["Humidity"]).mean())
+            measured_air_bias = float((overlap["V0_AirC"] - overlap["Air_C"]).mean())
+            measured_hum_bias = float((overlap["V1_Humidity"] - overlap["Humidity"]).mean())
+        if overlap_hours >= MIN_BIAS_OVERLAP_HOURS:
+            applied_air_bias = float(np.clip(measured_air_bias, -MAX_ABS_AIR_BIAS_C, MAX_ABS_AIR_BIAS_C))
+            applied_hum_bias = float(np.clip(measured_hum_bias, -MAX_ABS_HUM_BIAS_PCT, MAX_ABS_HUM_BIAS_PCT))
+            bias_status = (
+                "applied"
+                if (applied_air_bias == measured_air_bias and applied_hum_bias == measured_hum_bias)
+                else "clamped"
+            )
         if len(df_sensor_hr) >= 2:
             water_reg = LinearRegression().fit(df_sensor_hr[["V0_AirC"]], df_sensor_hr["V3_WaterC"])
             water_formula = f"Water ≈ {water_reg.coef_[0]:.3f} * Air + {water_reg.intercept_:.2f}"
-        if len(df_sensor_hr) > 0:
+        if len(df_sensor_hr) > 0 and overlap_hours >= MIN_BIAS_OVERLAP_HOURS:
             prev_air_cal = float(df_sensor_hr["V0_AirC"].iloc[-1])
 
     window = df_om_daily.tail(4).copy()
@@ -259,8 +282,8 @@ def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
 
         p_air_raw = float(models["air_temp_c"].predict(X_row)[0])
         p_hum_raw = float(np.clip(models["humidity_pct"].predict(X_row)[0], 0, 100))
-        p_air_cal = p_air_raw + air_bias
-        p_hum_cal = float(np.clip(p_hum_raw + hum_bias, 0, 100))
+        p_air_cal = p_air_raw + applied_air_bias
+        p_hum_cal = float(np.clip(p_hum_raw + applied_hum_bias, 0, 100))
 
         water_val = None
         if water_reg is not None:
@@ -282,50 +305,6 @@ def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
 
     calibration = {
         "overlap_hours": overlap_hours,
-        "air_bias_c": round(air_bias, 2),
-        "humidity_bias_pct": round(hum_bias, 2),
-        "water_proxy_formula": water_formula,
-    }
-    return rows, metrics, calibration
-
-def main():
-    now_pht = datetime.now(PHT)
-    today_pht = now_pht.date()
-
-    df_sensor = load_sensor_df()
-    local_rows, local_meta = (
-        try_local_daily_forecast(df_sensor)
-        if df_sensor is not None
-        else (None, {"local_usable_rows": 0, "local_latest_streak": 0})
-    )
-
-    if local_rows is not None:
-        mode = "local_daily"
-        forecast_rows = local_rows
-        metrics = local_meta["metrics"]
-        calibration = None
-    else:
-        mode = "hybrid_open_meteo"
-        forecast_rows, metrics, calibration = run_hybrid_forecast(today_pht, df_sensor)
-
-    payload = {
-        "updated_at": now_pht.isoformat(timespec="seconds"),
-        "timezone": TIMEZONE,
-        "mode": mode,
-        "local_data_status": {
-            "usable_daily_rows": local_meta["local_usable_rows"],
-            "latest_consecutive_days": local_meta["local_latest_streak"],
-        },
-        "model_metrics": metrics,
-        "calibration": calibration,
-        "forecast": forecast_rows,
-        "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)",
-    }
-
-    with open("forecast.json", "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
-
-    print(f"Saved forecast.json | mode={mode} | days={len(forecast_rows)}")
-
-if __name__ == "__main__":
-    main()
+        "bias_status": bias_status,
+        "measured_air_bias_c": round(measured_air_bias, 2),
+        "measured_humidity_bias_pct": round(measured_hum
