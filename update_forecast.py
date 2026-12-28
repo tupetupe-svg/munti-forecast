@@ -307,4 +307,53 @@ def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
         "overlap_hours": overlap_hours,
         "bias_status": bias_status,
         "measured_air_bias_c": round(measured_air_bias, 2),
-        "measured_humidity_bias_pct": round(measured_hum
+        "measured_humidity_bias_pct": round(measured_hum_bias, 2),
+        "air_bias_c": round(applied_air_bias, 2),
+        "humidity_bias_pct": round(applied_hum_bias, 2),
+        "water_proxy_formula": water_formula,
+    }
+    return rows, metrics, calibration
+
+
+def main():
+    now_pht = datetime.now(PHT)
+    today_pht = now_pht.date()
+
+    df_sensor = load_sensor_df()
+    local_rows, local_meta = (
+        try_local_daily_forecast(df_sensor)
+        if df_sensor is not None
+        else (None, {"local_usable_rows": 0, "local_latest_streak": 0})
+    )
+
+    if local_rows is not None:
+        mode = "local_daily"
+        forecast_rows = local_rows
+        metrics = local_meta["metrics"]
+        calibration = None
+    else:
+        mode = "hybrid_open_meteo"
+        forecast_rows, metrics, calibration = run_hybrid_forecast(today_pht, df_sensor)
+
+    payload = {
+        "updated_at": now_pht.isoformat(timespec="seconds"),
+        "timezone": TIMEZONE,
+        "mode": mode,
+        "local_data_status": {
+            "usable_daily_rows": local_meta["local_usable_rows"],
+            "latest_consecutive_days": local_meta["local_latest_streak"],
+        },
+        "model_metrics": metrics,
+        "calibration": calibration,
+        "forecast": forecast_rows,
+        "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)",
+    }
+
+    with open("forecast.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+
+    print(f"Saved forecast.json | mode={mode} | days={len(forecast_rows)}")
+
+
+if __name__ == "__main__":
+    main()
