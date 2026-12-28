@@ -68,8 +68,8 @@ def try_local_daily_forecast(df_clean: pd.DataFrame):
 
     block_id = (df_daily.index.to_series().diff() > pd.Timedelta(days=1) * 1.5).cumsum()
     df_feat = df_daily.copy()
-    df_feat["dow_sin"] = np.sin(2 * np.pi * df_feat.index.dayofweek / 7.0)
-    df_feat["dow_cos"] = np.cos(2 * np.pi * df_feat.index.dayofweek / 7.0)
+    df_feat["dow_sin"] = np.sin(2 * np.pi * df_feat.index.day_of_week / 7.0)
+    df_feat["dow_cos"] = np.cos(2 * np.pi * df_feat.index.day_of_week / 7.0)
     grp = df_feat.groupby(block_id)
     for lag in [1, 2, 3]:
         df_feat[f"air_lag_{lag}"] = grp["V0_AirC"].shift(lag)
@@ -113,7 +113,7 @@ def try_local_daily_forecast(df_clean: pd.DataFrame):
         cur_date = window.index[-1]
         next_date = cur_date + pd.Timedelta(days=1)
         cur, lag1, lag2, lag3 = window.iloc[-1], window.iloc[-2], window.iloc[-3], window.iloc[-4]
-        dow = cur_date.dayofweek
+        dow = cur_date.day_of_week
         X_row = pd.DataFrame([{
             "V0_AirC": float(cur["V0_AirC"]),
             "V1_Humidity": float(cur["V1_Humidity"]),
@@ -192,10 +192,10 @@ def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
     df_om_daily = df_om_hourly.resample("1D").mean().interpolate().dropna()
 
     df_feat = df_om_daily.copy()
-    df_feat["dow_sin"] = np.sin(2 * np.pi * df_feat.index.dayofweek / 7.0)
-    df_feat["dow_cos"] = np.cos(2 * np.pi * df_feat.index.dayofweek / 7.0)
-    df_feat["doy_sin"] = np.sin(2 * np.pi * df_feat.index.dayofyear / 365.25)
-    df_feat["doy_cos"] = np.cos(2 * np.pi * df_feat.index.dayofyear / 365.25)
+    df_feat["dow_sin"] = np.sin(2 * np.pi * df_feat.index.day_of_week / 7.0)
+    df_feat["dow_cos"] = np.cos(2 * np.pi * df_feat.index.day_of_week / 7.0)
+    df_feat["doy_sin"] = np.sin(2 * np.pi * df_feat.index.day_of_year / 365.25)
+    df_feat["doy_cos"] = np.cos(2 * np.pi * df_feat.index.day_of_year / 365.25)
     for lag in [1, 2, 3]:
         df_feat[f"air_lag_{lag}"] = df_feat["Air_C"].shift(lag)
         df_feat[f"hum_lag_{lag}"] = df_feat["Humidity"].shift(lag)
@@ -241,7 +241,7 @@ def run_hybrid_forecast(today_pht, df_sensor: pd.DataFrame | None):
         cur_date = window.index[-1]
         next_date = cur_date + pd.Timedelta(days=1)
         cur, lag1, lag2, lag3 = window.iloc[-1], window.iloc[-2], window.iloc[-3], window.iloc[-4]
-        dow, doy = cur_date.dayofweek, cur_date.dayofyear
+        dow, doy = cur_date.day_of_week, cur_date.day_of_year
         X_row = pd.DataFrame([{
             "Air_C": float(cur["Air_C"]),
             "Humidity": float(cur["Humidity"]),
