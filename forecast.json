@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31T16:41:05+08:00",
+  "updated_at": "2027-01-01T05:48:56+08:00",
   "timezone": "Asia/Manila",
   "mode": "hybrid_open_meteo",
   "local_data_status": {
@@ -8,12 +8,12 @@
   },
   "model_metrics": {
     "air_temp_c": {
-      "mae": 0.83,
-      "rmse": 1.02
+      "mae": 0.82,
+      "rmse": 1.0
     },
     "humidity_pct": {
-      "mae": 5.52,
-      "rmse": 6.47
+      "mae": 5.5,
+      "rmse": 6.44
     }
   },
   "calibration": {
@@ -27,53 +27,53 @@
   },
   "forecast": [
     {
-      "date": "2026-12-31",
-      "air_c": 28.92,
-      "water_c": 26.43,
-      "humidity_pct": 70.64,
-      "raw_om_air_c": 28.92
-    },
-    {
       "date": "2027-01-01",
-      "air_c": 28.12,
-      "water_c": 26.26,
-      "humidity_pct": 73.21,
-      "raw_om_air_c": 28.12
+      "air_c": 28.51,
+      "water_c": 26.35,
+      "humidity_pct": 72.92,
+      "raw_om_air_c": 28.51
     },
     {
       "date": "2027-01-02",
-      "air_c": 27.07,
-      "water_c": 25.97,
-      "humidity_pct": 79.94,
-      "raw_om_air_c": 27.07
+      "air_c": 27.3,
+      "water_c": 26.05,
+      "humidity_pct": 78.5,
+      "raw_om_air_c": 27.3
     },
     {
       "date": "2027-01-03",
-      "air_c": 27.31,
-      "water_c": 25.93,
-      "humidity_pct": 77.74,
-      "raw_om_air_c": 27.31
+      "air_c": 27.32,
+      "water_c": 25.95,
+      "humidity_pct": 75.47,
+      "raw_om_air_c": 27.32
     },
     {
       "date": "2027-01-04",
-      "air_c": 27.71,
-      "water_c": 26.03,
-      "humidity_pct": 73.86,
-      "raw_om_air_c": 27.71
+      "air_c": 27.65,
+      "water_c": 26.02,
+      "humidity_pct": 73.8,
+      "raw_om_air_c": 27.65
     },
     {
       "date": "2027-01-05",
-      "air_c": 27.97,
-      "water_c": 26.12,
-      "humidity_pct": 71.9,
-      "raw_om_air_c": 27.97
+      "air_c": 27.85,
+      "water_c": 26.09,
+      "humidity_pct": 72.29,
+      "raw_om_air_c": 27.85
     },
     {
       "date": "2027-01-06",
-      "air_c": 27.94,
+      "air_c": 27.98,
       "water_c": 26.14,
-      "humidity_pct": 71.42,
-      "raw_om_air_c": 27.94
+      "humidity_pct": 69.58,
+      "raw_om_air_c": 27.98
+    },
+    {
+      "date": "2027-01-07",
+      "air_c": 27.91,
+      "water_c": 26.13,
+      "humidity_pct": 69.81,
+      "raw_om_air_c": 27.91
     }
   ],
   "attribution": "Weather data by Open-Meteo.com (CC BY 4.0)"
